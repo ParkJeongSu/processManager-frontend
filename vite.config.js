@@ -36,7 +36,7 @@ export default defineConfig({
     proxy: {
       // '/api' 로 시작하는 요청은 전부 target 으로 프록시해준다.
       '/api': {
-        target: 'http://localhost:11405', // Spring 백엔드 서버 주소
+        target: 'http://localhost:11421', // Spring 백엔드 서버 주소
         changeOrigin: true, // cross origin 허용
       },
     },

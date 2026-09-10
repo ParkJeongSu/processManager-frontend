@@ -3,18 +3,39 @@
     <!-- [슬롯 1] 검색 패널 -->
     <template v-slot:search>
       <SearchPanel v-on:search="onSearch">
+        <!-- 시스템명 콤보박스 -->
         <v-col cols="12" md="4">
-          <v-text-field
+          <v-select
             v-model="searchParams.systemName"
+            :items="systemNameOptions"
             label="시스템명"
             density="compact"
-          ></v-text-field>
+            clearable
+            hide-details
+          ></v-select>
         </v-col>
+
+        <!-- 프로세스 그룹명 콤보박스 -->
+        <v-col cols="12" md="4">
+          <v-select
+            v-model="searchParams.processGroupName"
+            :items="processGroupNameOptions"
+            label="프로세스 그룹명"
+            density="compact"
+            clearable
+            hide-details
+          ></v-select>
+        </v-col>
+
+        <!-- 프로세스명 텍스트필드 -->
         <v-col cols="12" md="4">
           <v-text-field
             v-model="searchParams.processName"
             label="프로세스명"
             density="compact"
+            clearable
+            hide-details
+            v-on:keyup.enter="onSearch"
           ></v-text-field>
         </v-col>
       </SearchPanel>
@@ -66,6 +87,7 @@
               :items="runningItems"
               :total-items="runningItems.length"
               :loading="loading"
+              :hide-footer="true"
               item-value="port"
               v-on:update:options="onUpdateOptions"
             >
@@ -115,6 +137,7 @@
               :items="stoppedItems"
               :total-items="stoppedItems.length"
               :loading="loading"
+              :hide-footer="true"
               item-value="port"
               v-on:update:options="onUpdateOptions"
             >
@@ -171,9 +194,14 @@ const selectedStoppedRows = ref([])
 const runningItems = ref([])
 const stoppedItems = ref([])
 
+// 콤보박스 바인딩용 목록
+const systemNameOptions = ref([])
+const processGroupNameOptions = ref([])
+
 // 공통 검색 조건 (상태 select는 제거하고 시스템명, 프로세스명만 유지)
 const searchParams = reactive({
-  systemName: '',
+  systemName: null,
+  processGroupName: null,
   processName: '',
 })
 
@@ -181,6 +209,7 @@ const searchParams = reactive({
 const gridHeaders = [
   { title: 'PORT', key: 'port', align: 'start', sortable: true },
   { title: '시스템', key: 'systemName' },
+  { title: '그룹', key: 'processGroupName' },
   { title: '프로세스명', key: 'processName' },
   { title: '상태', key: 'status', align: 'center' },
   { title: 'PID', key: 'pid' },
@@ -190,24 +219,97 @@ const gridHeaders = [
 
 const { items, loading, loadData, updateOptions } = useDataTable(fetchProcessApi)
 
-// [핵심] 원본 데이터(items)가 백엔드로부터 가동되면 감시(watch)하여 가동/비가동 데이터셋으로 분류
-watch(items, function (newItems) {
-  runningItems.value = []
-  stoppedItems.value = []
+// 콤보박스 목록 갱신 함수 (중복 제거 및 빈 값 필터링)
+function extractComboOptions(itemList) {
+  const systemSet = new Set()
+  const groupSet = new Set()
 
-  for (let i = 0; i < newItems.length; i++) {
-    const item = newItems[i]
+  for (let i = 0; i < itemList.length; i++) {
+    const row = itemList[i]
+    if (row.systemName) {
+      systemSet.add(row.systemName)
+    }
+    if (row.processGroupName) {
+      groupSet.add(row.processGroupName)
+    }
+  }
+
+  // 콤보박스 목록 설정
+  systemNameOptions.value = Array.from(systemSet)
+  processGroupNameOptions.value = Array.from(groupSet)
+}
+
+// [검색 조건 일치 여부 판별 함수]
+function isMatchFilter(item, searchParams) {
+  // 1. 시스템명: 선택값이 존재할 경우 정확히 일치해야 함
+  if (searchParams.systemName) {
+    if (item.systemName !== searchParams.systemName) {
+      return false
+    }
+  }
+
+  // 2. 프로세스 그룹명: 선택값이 존재할 경우 정확히 일치해야 함
+  if (searchParams.processGroupName) {
+    if (item.processGroupName !== searchParams.processGroupName) {
+      return false
+    }
+  }
+
+  // 3. 프로세스명: 입력값이 존재할 경우 대소문자 구분 없이 포함(contain)되어야 함
+  if (searchParams.processName && searchParams.processName.trim() !== '') {
+    if (!item.processName) {
+      return false
+    }
+    const keyword = searchParams.processName.trim().toLowerCase()
+    const targetName = item.processName.toLowerCase()
+
+    if (targetName.indexOf(keyword) === -1) {
+      return false
+    }
+  }
+
+  return true
+}
+
+// [핵심] items와 searchParams를 반영하여 좌/우 그리드로 분류하는 함수
+function filterAndCategorizeItems() {
+  const sourceItems = items.value || []
+  const newRunningItems = []
+  const newStoppedItems = []
+
+  for (let i = 0; i < sourceItems.length; i++) {
+    const item = sourceItems[i]
+
+    // 1. 검색 조건 필터 체크 (조건에 맞지 않으면 건너뜀)
+    if (!isMatchFilter(item, searchParams)) {
+      continue
+    }
+
+    // 2. 가동/비가동 상태에 따라 분류
     const status = item.status ? item.status.toUpperCase() : ''
 
     if (status === 'RUNNING' || status === 'STARTING') {
-      // 시간 컬럼 유연 바인딩을 위해 객체 키 동기화
       item.startTime = item.startTime || item.startRequestTime
-      runningItems.value.push(item)
+      newRunningItems.push(item)
     } else {
       item.startTime = item.endTime || item.endRequestTime
       stoppedItems.value.push(item)
+      newStoppedItems.push(item)
     }
   }
+
+  runningItems.value = newRunningItems
+  stoppedItems.value = newStoppedItems
+}
+
+// [핵심] 원본 데이터(items)가 백엔드로부터 가동되면 감시(watch)하여 가동/비가동 데이터셋으로 분류
+watch(items, function (newItems) {
+  // 콤보박스 옵션은 전체 원본 데이터 기준으로 1회 추출 유지
+  if (systemNameOptions.value.length === 0 && processGroupNameOptions.value.length === 0) {
+    extractComboOptions(newItems)
+  }
+
+  filterAndCategorizeItems()
 })
 
 function startTimer() {
@@ -277,7 +379,7 @@ async function onStartProcess(item) {
 
 // 단일 정지 명령 전송
 async function onStopProcess(item) {
-  if (!confirm(item.processName + '을(를) 정정하시겠습니까?')) return
+  if (!confirm(item.processName + '을(를) 정지하시겠습니까?')) return
   try {
     await controlProcessApi(item.port, 'stop', { port: item.port })
     alert('정지 명령을 전달했습니다.')
@@ -328,6 +430,9 @@ async function onBatchControl(commandType) {
 
 function onSearch() {
   loadData(searchParams)
+
+  // 이미 로드된 클라이언트 데이터 내에서 즉시 필터링도 함께 반영
+  filterAndCategorizeItems()
 }
 
 function onUpdateOptions(options) {

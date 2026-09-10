@@ -12,10 +12,10 @@ export const useMenuStore = defineStore('menu', function () {
           id: 'STATUS',
           title: '상태관리',
           children: [
-            { id: 'PROCESS_STATUS', title: '프로세스 상태', componentName: 'ProcessStatusView' },
+            // { id: 'PROCESS_STATUS', title: '프로세스 상태', componentName: 'ProcessStatusView' },
             {
               id: 'PROCESS_STATUS_VER2',
-              title: '프로세스 상태 ver2',
+              title: '프로세스 상태',
               componentName: 'ProcessStatusVer2View',
             },
           ],

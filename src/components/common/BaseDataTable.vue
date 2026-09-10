@@ -11,13 +11,16 @@
     :item-value="itemValue"
     return-object
     show-select
-    class="base-data-table"
+    :class="['base-data-table', { 'hide-footer-table': hideFooter }]"
     v-on:update:options="onUpdateOptions"
   >
     <!-- [Best Practice] 슬롯을 동적으로 넘겨주어 각 화면에서 셀 내용을 커스텀할 수 있게 함 -->
     <template v-for="(_, slotName) in $slots" v-slot:[slotName]="slotProps">
       <slot :name="slotName" v-bind="slotProps"></slot>
     </template>
+
+    <!-- 하단 페이지네이션 숨김 처리 -->
+    <template v-if="hideFooter" v-slot:bottom></template>
 
     <!-- 데이터가 없을 때 표시 -->
     <template v-slot:no-data>
@@ -49,6 +52,7 @@ const props = defineProps({
   }, // 외부 v-model 연동
   // [추가] 테이블마다 고유한 PK 속성명을 받기 위한 프롭 (기본값은 id)
   itemValue: { type: String, default: 'id' },
+  hideFooter: { type: Boolean, default: false },
 })
 
 // 2. Emits 정의
@@ -93,5 +97,9 @@ function onUpdateOptions(options) {
 /* 마우스 오버 시 색상 */
 :deep(.v-data-table__tr:hover) {
   background-color: #f9fbe7 !important;
+}
+/* 하단 여백 최적화 */
+.hide-footer-table :deep(.v-table__wrapper) {
+  margin-bottom: 0;
 }
 </style>
