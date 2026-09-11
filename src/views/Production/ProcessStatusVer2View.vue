@@ -389,6 +389,13 @@ async function onStopProcess(item) {
   }
 }
 
+// 밀리초(ms) 단위 대기 함수
+function sleep(ms) {
+  return new Promise(function (resolve) {
+    setTimeout(resolve, ms)
+  })
+}
+
 /**
  * [신규 기능] 상단 다중 체크박스 선택 품목 일괄 가동/정지 제어
  * @param {string} commandType - 'start' 또는 'stop'
@@ -415,6 +422,10 @@ async function onBatchControl(commandType) {
         successCount++
       } catch (error) {
         failCount++
+      }
+      // 마지막 요소가 아닐 때만 3초(3000ms) 대기
+      if (i < targetRows.length - 1) {
+        await sleep(3000)
       }
     }
   }
